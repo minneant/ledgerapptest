@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import "./EditTransactionModal.css";
+import TransactionModalFrame from "./TransactionModalFrame";
 
 const WEB_APP_URL =
   "https://script.google.com/macros/s/AKfycbw0kQYuq1Zr5GN3T1yi7vBxrWamsMaB6lBzTMnubGPQMtdQEK1lgs986sun8I5mIU-c/exec";
@@ -122,8 +122,7 @@ function TransactionModal({ onClose, initialDate }) {
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content">
+    <TransactionModalFrame>
         <h2>트랜잭션 추가</h2>
         <div className="form-group">
           <label>날짜:</label>
@@ -215,8 +214,7 @@ function TransactionModal({ onClose, initialDate }) {
           </button>
           <button onClick={onClose}>닫기</button>
         </div>
-      </div>
-    </div>
+    </TransactionModalFrame>
   );
 }
 

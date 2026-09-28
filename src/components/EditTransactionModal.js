@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import "./EditTransactionModal.css";
+import TransactionModalFrame from "./TransactionModalFrame";
 
 const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
   const [transaction, setTransaction] = useState(null);
@@ -164,8 +164,7 @@ const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
   if (!transaction) return null;
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content">
+    <TransactionModalFrame>
         <h2>거래 상세 정보</h2>
         <div className="form-group">
           <label>날짜:</label>
@@ -249,8 +248,7 @@ const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
           </button>
           <button onClick={onClose}>닫기</button>
         </div>
-      </div>
-    </div>
+    </TransactionModalFrame>
   );
 };
 
