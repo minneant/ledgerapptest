@@ -211,6 +211,43 @@ header h1 {
   color: #666;
 }
 
+.copy-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 16px 0 60px;
+}
+
+.copy-actions button {
+  border: 1px solid #4caf50;
+  border-radius: 6px;
+  background: white;
+  padding: 10px 16px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.copy-actions button:disabled,
+.copy-modal-overlay button:disabled { opacity: 0.5; cursor: default; }
+.copy-selected { background: #e8f5e9; }
+.copy-modal-overlay { z-index: 1003; }
+.copy-check-label { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; cursor: pointer; }
+.copy-check-label input { width: 20px; height: 20px; margin: 0; }
+.copy-order { color: #256c29; font-weight: bold; }
+.transaction-list .copy-select-table th:nth-child(1),
+.transaction-list .copy-select-table td:nth-child(1) { width: 54px; padding: 4px; }
+.transaction-list .copy-select-table th:nth-child(2),
+.transaction-list .copy-select-table td:nth-child(2) { width: 25%; }
+.transaction-list .copy-select-table th:nth-child(3),
+.transaction-list .copy-select-table td:nth-child(3) { width: 20%; }
+.transaction-list td { overflow-wrap: anywhere; }
+.transaction-list .copy-message { color: #333; line-height: 1.6; }
+
+@media (max-width: 480px) {
+  .transaction-list { margin: 20px 0; padding: 0; }
+  .transaction-list .copy-select-table td { padding: 4px; }
+}
+
 .quick-btn {
   border: 1px solid #ccc;
   background: #fff;

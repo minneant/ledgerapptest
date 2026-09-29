@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import "./EditTransactionModal.css";
 
 // Keep the form inside the visible area when the mobile keyboard opens.
-export default function TransactionModalFrame({ children }) {
+export default function TransactionModalFrame({ children, className = "" }) {
   const viewportRef = useRef(null);
   const contentRef = useRef(null);
 
@@ -52,7 +52,7 @@ export default function TransactionModalFrame({ children }) {
   }, []);
 
   return (
-    <div className="modal-overlay">
+    <div className={`modal-overlay ${className}`}>
       <div className="transaction-modal-viewport" ref={viewportRef}>
         <div className="modal-content" ref={contentRef}>
           {children}

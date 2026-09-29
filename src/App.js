@@ -3,6 +3,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import TransactionModal from "./components/TransactionModal";
+import TransactionList from "./components/TransactionList";
 import ChartView from "./components/ChartView";
 import AccountManageView from "./components/AccountManageView";
 import EditTransactionModal from "./components/EditTransactionModal.js";
@@ -28,6 +29,7 @@ const WEB_APP_URL =
 
 function App() {
   const [showModal, setShowModal] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [activeTab, setActiveTab] = useState("calendar");
   const [exportLedger, setExportLedger] = useState(null);
@@ -93,7 +95,9 @@ function App() {
       }
     } catch (error) {
       console.error("거래내역 조회 오류:", error);
+      return false;
     }
+    return true;
   }, [selectedDate]);
 
   useEffect(() => {
@@ -115,6 +119,7 @@ function App() {
   }, [activeTab]);
 
   const handleDateClick = (arg) => {
+    if (isCopying) return;
     const formattedDate = arg.dateStr;
     setSelectedDate(formattedDate);
     const filtered = transactions.filter((trans) => {
@@ -191,6 +196,7 @@ function App() {
       <header>
         <button
           className="toggle-btn"
+          disabled={isCopying}
           onClick={() => {
             if (activeTab === "calendar") setActiveTab("chart");
             else setActiveTab("calendar");
@@ -342,68 +348,21 @@ function App() {
             }}
           />
 
-          <div className="transaction-list">
-            <h2>
-              {selectedDate ? `${selectedDate} 거래 내역` : "날짜를 선택하세요"}
-            </h2>
-            {selectedTransactions.length > 0 ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>금액</th>
-                    <th>계정</th>
-                    <th>메모</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedTransactions.map((trans, index) => (
-                    <tr key={index}>
-                      <td
-                        style={{
-                          color: [INCOME_TYPE, CASH_IN_TYPE].includes(
-                            trans.type
-                          )
-                            ? "limegreen"
-                            : "tomato",
-                          cursor: "pointer",
-                        }}
-                        onClick={() => handleTransactionClick(trans.id)}
-                      >
-                        {[INCOME_TYPE, CASH_IN_TYPE].includes(trans.type)
-                          ? "+"
-                          : "-"}
-                        {trans.amount.toLocaleString()}
-                      </td>
-                      <td
-                        style={{ cursor: "pointer" }}
-                        onClick={() => handleTransactionClick(trans.id)}
-                      >
-                        {[INCOME_TYPE, CASH_IN_TYPE].includes(trans.type)
-                          ? trans.creditAccount.includes(".")
-                            ? trans.creditAccount.split(".").pop()
-                            : trans.creditAccount
-                          : trans.debitAccount.includes(".")
-                          ? trans.debitAccount.split(".").pop()
-                          : trans.debitAccount}
-                      </td>
-                      <td
-                        style={{ cursor: "pointer" }}
-                        onClick={() => handleTransactionClick(trans.id)}
-                      >
-                        {trans.note || "-"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p>선택한 날짜에 거래 내역이 없습니다.</p>
-            )}
-          </div>
+          <TransactionList
+            key={selectedDate || "no-date"}
+            date={selectedDate}
+            transactions={selectedTransactions}
+            webAppUrl={WEB_APP_URL}
+            onEdit={handleTransactionClick}
+            onBusyChange={setIsCopying}
+            onRefresh={async () => {
+              if (!(await fetchTransactions())) throw new Error("내역 조회 실패");
+            }}
+          />
         </>
       )}
 
-      {activeTab !== "chart" && (
+      {activeTab !== "chart" && !isCopying && (
         <button className="add-btn" onClick={() => setShowModal(true)}>
           +
         </button>
