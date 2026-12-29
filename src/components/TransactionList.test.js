@@ -1,3 +1,4 @@
+jest.mock("../ledgerApi", () => ({ getAccounts: async () => ({ data: [] }) }));
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import TransactionList from "./TransactionList";
@@ -94,4 +95,34 @@ test("canceling the date dialog keeps selection and sends nothing", () => {
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: "거래 1 선택" })).toBeChecked();
   expect(global.fetch).not.toHaveBeenCalled();
+});
+
+
+test("applies two local note edits and copies all three in order", async () => {
+  global.fetch.mockResolvedValue(success());
+  setup();
+  fireEvent.click(screen.getByText("선택복사"));
+  [3, 1, 2].forEach(select);
+  for (const id of [1, 2]) {
+    await act(async () => fireEvent.click(screen.getByLabelText(`거래 ${id} 상세`)));
+    fireEvent.change(screen.getByLabelText("비고:"), { target: { value: `새 메모 ${id}` } });
+    fireEvent.click(screen.getByText("복사본에 적용"));
+  }
+  await act(async () => fireEvent.click(screen.getByLabelText("거래 1 상세")));
+  expect(screen.getByLabelText("비고:")).toHaveValue("새 메모 1");
+  fireEvent.change(screen.getByLabelText("비고:"), { target: { value: "취소할 변경" } });
+  fireEvent.click(screen.getByRole("dialog").querySelector("button[type=button]"));
+  expect(global.fetch).not.toHaveBeenCalled();
+  chooseDate();
+  expect(screen.getByRole("dialog")).toHaveTextContent("2건 편집됨");
+  fireEvent.click(screen.getByText("복사 실행"));
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  const payloads = global.fetch.mock.calls.map(([, options]) => {
+    const params = new URLSearchParams(options.body);
+    expect(params.has("action")).toBe(false);
+    return JSON.parse(params.get("data"));
+  });
+  expect(payloads.map(item => item.note)).toEqual(["메모 3", "새 메모 1", "새 메모 2"]);
+  expect(transactions.map(item => item.note)).toEqual(["메모 1", "메모 2", "메모 3"]);
+  expect(payloads.every(item => !("id" in item) && item.date === "2026-10-02")).toBe(true);
 });

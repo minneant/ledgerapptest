@@ -290,3 +290,7 @@ header h1 {
     grid-template-columns: 1fr;
   }
 }
+
+.copy-check-cell:has(.copy-detail) { white-space: nowrap; }
+.copy-check-cell .copy-check-label { display: inline-flex; vertical-align: middle; }
+.copy-detail { margin-left: 4px; padding: 3px 5px; font-size: 0.8rem; cursor: pointer; }

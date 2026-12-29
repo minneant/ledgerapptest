@@ -1,3 +1,4 @@
+import TransactionFields from "./TransactionFields";
 import { getAccounts } from "../ledgerApi";
 import { postForm } from "../postForm";
 import React, { useState, useEffect } from "react";
@@ -156,79 +157,7 @@ const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
   return (
     <TransactionModalFrame>
         <h2>거래 상세 정보</h2>
-        <div className="form-group">
-          <label>날짜:</label>
-          <input
-            type="date"
-            name="date"
-            value={formData.date}
-            onChange={handleChange}
-          />
-        </div>
-        <div className="form-group">
-          <label>유형:</label>
-          <select name="type" value={formData.type} onChange={handleChange}>
-            <option value="지출">지출</option>
-            <option value="수입">수입</option>
-          </select>
-        </div>
-        <div className="form-group">
-          <label>금액:</label>
-          <input
-            type="number"
-            name="amount"
-            value={formData.amount}
-            onChange={handleChange}
-          />
-        </div>
-        <div className="form-group">
-          <label>차변 계정:</label>
-          <select
-            name="debitAccount"
-            value={formData.debitAccount}
-            onChange={handleChange}
-          >
-            <option value="">선택</option>
-            {accounts.map((account) => (
-              <option key={account.name} value={account.name}>
-                {account.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-group">
-          <label>대변 계정:</label>
-          <select
-            name="creditAccount"
-            value={formData.creditAccount}
-            onChange={handleChange}
-          >
-            <option value="">선택</option>
-            {accounts.map((account) => (
-              <option key={account.name} value={account.name}>
-                {account.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-group">
-          <label>적요:</label>
-          <input
-            type="text"
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-          />
-        </div>
-        <div className="form-group">
-          <label>비고:</label>
-          <input
-            type="text"
-            name="note"
-            value={formData.note}
-            onChange={handleChange}
-          />
-        </div>
+        <TransactionFields formData={formData} accounts={accounts} handleChange={handleChange} />
         <div className="button-group">
           <button onClick={handleUpdate} disabled={isSaving || isDeleting}>
             {isSaving ? "수정 중..." : "수정"}
