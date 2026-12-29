@@ -1,3 +1,4 @@
+import { postForm } from "../postForm";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 function AccountManageView({ webAppUrl, onBack }) {
@@ -215,13 +216,7 @@ function AccountManageView({ webAppUrl, onBack }) {
         "data=" +
         encodeURIComponent(JSON.stringify({ accounts: payload }));
 
-      const response = await fetch(`${webAppUrl}?action=saveAccounts`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body,
-      });
+      const response = await postForm(`${webAppUrl}?action=saveAccounts`, body);
 
       const text = await response.text();
       console.log("saveAccounts raw response:", text);

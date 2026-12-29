@@ -1,3 +1,4 @@
+import { postForm } from "../postForm";
 import React, { useRef, useState } from "react";
 import TransactionModalFrame from "./TransactionModalFrame";
 
@@ -44,11 +45,7 @@ export default function TransactionList({ date, transactions, webAppUrl, onEdit,
           description: item.description || "",
           note: item.note || "",
         };
-        const response = await fetch(webAppUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: `data=${encodeURIComponent(JSON.stringify(data))}`,
-        });
+        const response = await postForm(webAppUrl, `data=${encodeURIComponent(JSON.stringify(data))}`);
         const result = await response.json();
         if (!response.ok || result.status !== "success") {
           throw new Error(result.message || "저장 응답 오류");

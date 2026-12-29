@@ -1,8 +1,7 @@
+import AccountFilter from "./AccountFilter";
+import "./ChartView.css";
+import { getLedger, getAccounts } from "../ledgerApi";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import axios from "axios";
-
-const WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbw0kQYuq1Zr5GN3T1yi7vBxrWamsMaB6lBzTMnubGPQMtdQEK1lgs986sun8I5mIU-c/exec";
 
 const toDateOnly = (value) => {
   if (!value) return "";
@@ -69,8 +68,8 @@ function ChartView({ onExport, initialStartDate = "", initialEndDate = "" }) {
       setLoading(true);
       try {
         const [ledgerResponse, accountResponse] = await Promise.all([
-          axios.get(`${WEB_APP_URL}?action=getLedger`),
-          axios.get(`${WEB_APP_URL}?action=getAccounts`),
+          getLedger(),
+          getAccounts(),
         ]);
         setTransactions(normalizeLedgerEntries(ledgerResponse.data));
         setAccounts(accountResponse.data || []);
@@ -192,27 +191,7 @@ function ChartView({ onExport, initialStartDate = "", initialEndDate = "" }) {
     );
   }, [accountOptions, creditSearch]);
 
-  const toggleAccount = (list, setList, name) => {
-    if (list.includes(name)) {
-      setList(list.filter((item) => item !== name));
-    } else {
-      setList([...list, name]);
-    }
-  };
-
-  const hasAllSelected = (list, names) =>
-    names.length > 0 && names.every((name) => list.includes(name));
-
-  const toggleGroup = (list, setList, names) => {
-    if (names.length === 0) return;
-    if (hasAllSelected(list, names)) {
-      setList(list.filter((item) => !names.includes(item)));
-      return;
-    }
-    const merged = new Set(list);
-    names.forEach((name) => merged.add(name));
-    setList(Array.from(merged));
-  };
+  const groups = [["전체", accountOptions], ["수입", incomeAccounts], ["경비", expenseAccounts], ["부가세", vatAccounts], ["자본", capitalAccounts]];
 
   const accountSummary = useMemo(() => {
     const map = new Map();
@@ -318,213 +297,41 @@ function ChartView({ onExport, initialStartDate = "", initialEndDate = "" }) {
             style={{ width: "100%", padding: "8px", marginTop: "8px" }}
           />
         </label>
-        <div>
-          <div style={{ marginBottom: "6px", fontWeight: "bold" }}>
-            차변 계정 선택
-          </div>
-          <input
-            type="text"
-            value={debitSearch}
-            onChange={(e) => setDebitSearch(e.target.value)}
-            placeholder="검색"
-            style={{ width: "100%", padding: "8px", marginBottom: "10px" }}
-          />
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(debitAccounts, accountOptions) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(debitAccounts, setDebitAccounts, accountOptions)
-              }
-            >
-              전체
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(debitAccounts, incomeAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(debitAccounts, setDebitAccounts, incomeAccounts)
-              }
-            >
-              수입
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(debitAccounts, expenseAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(debitAccounts, setDebitAccounts, expenseAccounts)
-              }
-            >
-              경비
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(debitAccounts, vatAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(debitAccounts, setDebitAccounts, vatAccounts)
-              }
-            >
-              부가세
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(debitAccounts, capitalAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(debitAccounts, setDebitAccounts, capitalAccounts)
-              }
-            >
-              자본
-            </button>
-          </div>
-          <div
-            style={{
-              maxHeight: "240px",
-              overflowY: "auto",
-              border: "1px solid #ddd",
-              borderRadius: "8px",
-              padding: "10px",
-              marginTop: "10px",
-            }}
-          >
-            {filteredDebitOptions.map((account) => (
-              <label
-                key={`debit-${account}`}
-                style={{ display: "block", marginBottom: "6px" }}
-              >
-                <input
-                  type="checkbox"
-                  checked={debitAccounts.includes(account)}
-                  onChange={() =>
-                    toggleAccount(debitAccounts, setDebitAccounts, account)
-                  }
-                />{" "}
-                {account}
-              </label>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div style={{ marginBottom: "6px", fontWeight: "bold" }}>
-            대변 계정 선택
-          </div>
-          <input
-            type="text"
-            value={creditSearch}
-            onChange={(e) => setCreditSearch(e.target.value)}
-            placeholder="검색"
-            style={{ width: "100%", padding: "8px", marginBottom: "10px" }}
-          />
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(creditAccounts, accountOptions) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(creditAccounts, setCreditAccounts, accountOptions)
-              }
-            >
-              전체
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(creditAccounts, incomeAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(creditAccounts, setCreditAccounts, incomeAccounts)
-              }
-            >
-              수입
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(creditAccounts, expenseAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(creditAccounts, setCreditAccounts, expenseAccounts)
-              }
-            >
-              경비
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(creditAccounts, vatAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(creditAccounts, setCreditAccounts, vatAccounts)
-              }
-            >
-              부가세
-            </button>
-            <button
-              type="button"
-              className={`quick-btn ${
-                hasAllSelected(creditAccounts, capitalAccounts) ? "active" : ""
-              }`}
-              onClick={() =>
-                toggleGroup(creditAccounts, setCreditAccounts, capitalAccounts)
-              }
-            >
-              자본
-            </button>
-          </div>
-          <div
-            style={{
-              maxHeight: "240px",
-              overflowY: "auto",
-              border: "1px solid #ddd",
-              borderRadius: "8px",
-              padding: "10px",
-              marginTop: "10px",
-            }}
-          >
-            {filteredCreditOptions.map((account) => (
-              <label
-                key={`credit-${account}`}
-                style={{ display: "block", marginBottom: "6px" }}
-              >
-                <input
-                  type="checkbox"
-                  checked={creditAccounts.includes(account)}
-                  onChange={() =>
-                    toggleAccount(creditAccounts, setCreditAccounts, account)
-                  }
-                />{" "}
-                {account}
-              </label>
-            ))}
-          </div>
-        </div>
+        <AccountFilter
+          title="차변 계정 선택"
+          search={debitSearch}
+          onSearch={setDebitSearch}
+          options={filteredDebitOptions}
+          selected={debitAccounts}
+          setSelected={setDebitAccounts}
+          groups={groups}
+        />
+        <AccountFilter
+          title="대변 계정 선택"
+          search={creditSearch}
+          onSearch={setCreditSearch}
+          options={filteredCreditOptions}
+          selected={creditAccounts}
+          setSelected={setCreditAccounts}
+          groups={groups}
+        />
       </div>
 
       {loading ? (
         <p>불러오는 중...</p>
       ) : (
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <table className="chart-summary">
             <thead>
-              <tr style={{ background: "#f5f5f5" }}>
-                <th style={{ textAlign: "left", padding: "8px" }}>계정</th>
-                <th style={{ textAlign: "right", padding: "8px" }}>
+              <tr>
+                <th>계정</th>
+                <th>
                   차변 합계
                 </th>
-                <th style={{ textAlign: "right", padding: "8px" }}>
+                <th>
                   대변 합계
                 </th>
-                <th style={{ textAlign: "right", padding: "8px" }}>
+                <th>
                   대변-차변
                 </th>
               </tr>
@@ -532,34 +339,18 @@ function ChartView({ onExport, initialStartDate = "", initialEndDate = "" }) {
             <tbody>
               {accountSummary.map((row) => (
                 <tr key={row.account}>
-                  <td style={{ padding: "8px", borderBottom: "1px solid #eee" }}>
+                  <td>
                     {row.account}
                   </td>
                   <td
-                    style={{
-                      padding: "8px",
-                      textAlign: "right",
-                      borderBottom: "1px solid #eee",
-                    }}
                   >
                     {row.debit.toLocaleString()}
                   </td>
                   <td
-                    style={{
-                      padding: "8px",
-                      textAlign: "right",
-                      borderBottom: "1px solid #eee",
-                    }}
                   >
                     {row.credit.toLocaleString()}
                   </td>
-                  <td
-                    style={{
-                      padding: "8px",
-                      textAlign: "right",
-                      borderBottom: "1px solid #eee",
-                      color: row.credit - row.debit >= 0 ? "limegreen" : "tomato",
-                    }}
+                  <td className={row.credit >= row.debit ? "positive" : "negative"}
                   >
                     {(row.credit - row.debit).toLocaleString()}
                   </td>
@@ -567,7 +358,7 @@ function ChartView({ onExport, initialStartDate = "", initialEndDate = "" }) {
               ))}
               {accountSummary.length === 0 && (
                 <tr>
-                  <td colSpan={4} style={{ padding: "12px", color: "#666" }}>
+                  <td colSpan={4}>
                     조건에 해당하는 데이터가 없습니다.
                   </td>
                 </tr>
@@ -575,15 +366,15 @@ function ChartView({ onExport, initialStartDate = "", initialEndDate = "" }) {
             </tbody>
             {accountSummary.length > 0 && (
               <tfoot>
-                <tr style={{ background: "#fafafa", fontWeight: "bold" }}>
-                  <td style={{ padding: "8px" }}>합계</td>
-                  <td style={{ padding: "8px", textAlign: "right" }}>
+                <tr>
+                  <td>합계</td>
+                  <td>
                     {totals.debit.toLocaleString()}
                   </td>
-                  <td style={{ padding: "8px", textAlign: "right" }}>
+                  <td>
                     {totals.credit.toLocaleString()}
                   </td>
-                  <td style={{ padding: "8px", textAlign: "right" }}>
+                  <td>
                     {(totals.credit - totals.debit).toLocaleString()}
                   </td>
                 </tr>

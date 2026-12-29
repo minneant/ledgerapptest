@@ -1,0 +1,14 @@
+.account-filter > strong, .account-options label { display: block; margin-bottom: 6px; }
+.account-filter > input { width: 100%; padding: 8px; margin-bottom: 10px; }
+.account-groups { display: flex; gap: 6px; flex-wrap: wrap; }
+.account-options { max-height: 240px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-top: 10px; }
+.chart-summary { width: 100%; border-collapse: collapse; }
+.chart-summary th, .chart-summary td { padding: 8px; }
+.chart-summary th:first-child { text-align: left; }
+.chart-summary :is(th, td):not(:first-child) { text-align: right; }
+.chart-summary thead { background: #f5f5f5; }
+.chart-summary tbody td { border-bottom: 1px solid #eee; }
+.chart-summary td[colspan] { padding: 12px; color: #666; }
+.chart-summary tfoot { background: #fafafa; font-weight: bold; }
+.chart-summary .positive { color: limegreen; }
+.chart-summary .negative { color: tomato; }

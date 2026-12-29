@@ -30,6 +30,7 @@ test("changing the selected calendar date clears the copy selection", async () =
   expect(screen.getByLabelText("복사 순서 1")).toBeInTheDocument();
   fireEvent.click(screen.getByText("다른 날짜"));
   await screen.findByText("거래 메모 2");
+  expect(axios.get).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "선택복사" })).toBeInTheDocument();
 });

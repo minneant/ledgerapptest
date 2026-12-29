@@ -1,11 +1,9 @@
+import { WEB_APP_URL, getAccounts } from "../ledgerApi";
+import { postForm } from "../postForm";
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import TransactionModalFrame from "./TransactionModalFrame";
 
-const WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbw0kQYuq1Zr5GN3T1yi7vBxrWamsMaB6lBzTMnubGPQMtdQEK1lgs986sun8I5mIU-c/exec";
-
-function TransactionModal({ onClose, initialDate }) {
+function TransactionModal({ onClose, onSaved, initialDate }) {
   const [isSaving, setIsSaving] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [formData, setFormData] = useState({
@@ -22,7 +20,7 @@ function TransactionModal({ onClose, initialDate }) {
   useEffect(() => {
     const fetchAccounts = async () => {
       try {
-        const response = await axios.get(`${WEB_APP_URL}?action=getAccounts`);
+        const response = await getAccounts();
         setAccounts(response.data);
       } catch (error) {
         console.error("계정명 조회 오류:", error);
@@ -98,18 +96,13 @@ function TransactionModal({ onClose, initialDate }) {
         })
       )}`;
 
-      const response = await fetch(WEB_APP_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formBody,
-      });
+      const response = await postForm(WEB_APP_URL, formBody);
 
       const result = await response.json();
 
       if (response.ok && result.status === "success") {
         alert("저장 완료!");
+        onSaved?.();
         onClose();
       } else {
         alert("저장 실패: " + (result.message || "오류"));

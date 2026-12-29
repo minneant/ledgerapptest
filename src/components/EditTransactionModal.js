@@ -1,3 +1,5 @@
+import { getAccounts } from "../ledgerApi";
+import { postForm } from "../postForm";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import TransactionModalFrame from "./TransactionModalFrame";
@@ -23,7 +25,7 @@ const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
   useEffect(() => {
     const fetchAccounts = async () => {
       try {
-        const response = await axios.get(`${webAppUrl}?action=getAccounts`);
+        const response = await getAccounts(webAppUrl);
         setAccounts(response.data);
       } catch (err) {
         console.error("계정 목록 조회 오류:", err);
@@ -105,13 +107,7 @@ const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
 
     try {
       setIsSaving(true);
-      const response = await fetch(webAppUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formBody,
-      });
+      const response = await postForm(webAppUrl, formBody);
       const data = await response.json();
       if (data.status === "success") {
         alert("거래가 성공적으로 수정되었습니다.");
@@ -136,13 +132,7 @@ const EditTransactionModal = ({ id, onClose, onUpdate, webAppUrl }) => {
         const formBody = `action=deleteTransaction&id=${encodeURIComponent(
           String(id)
         )}`;
-        const response = await fetch(webAppUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: formBody,
-        });
+        const response = await postForm(webAppUrl, formBody);
         const data = await response.json();
         if (data.status === "success") {
           alert("거래가 삭제되었습니다.");

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
@@ -7,25 +7,9 @@ import TransactionList from "./components/TransactionList";
 import ChartView from "./components/ChartView";
 import AccountManageView from "./components/AccountManageView";
 import EditTransactionModal from "./components/EditTransactionModal.js";
-import axios from "axios";
+import { WEB_APP_URL, getTransactions } from "./ledgerApi";
+import { calendarEvents, monthlySummary, isDisplayType } from "./transactionSummary";
 import "./styles.css";
-
-const INCOME_TYPE = "수입";
-const EXPENSE_TYPE = "경비";
-const CASH_IN_TYPE = "현금유입";
-const CASH_OUT_TYPE = "현금유출";
-const isIncomeType = (type) => type === INCOME_TYPE;
-const isExpenseType = (type) => type === EXPENSE_TYPE;
-const isCashType = (type) => type === CASH_IN_TYPE || type === CASH_OUT_TYPE;
-const isDisplayType = (type) =>
-  [INCOME_TYPE, EXPENSE_TYPE, CASH_IN_TYPE, CASH_OUT_TYPE].includes(type);
-const isCalendarIncomeType = (type) =>
-  type === INCOME_TYPE || type === CASH_IN_TYPE;
-const isCalendarExpenseType = (type) =>
-  type === EXPENSE_TYPE || type === CASH_OUT_TYPE;
-
-const WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbw0kQYuq1Zr5GN3T1yi7vBxrWamsMaB6lBzTMnubGPQMtdQEK1lgs986sun8I5mIU-c/exec";
 
 function App() {
   const [showModal, setShowModal] = useState(false);
@@ -34,104 +18,38 @@ function App() {
   const [activeTab, setActiveTab] = useState("calendar");
   const [exportLedger, setExportLedger] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [events, setEvents] = useState([]);
   const [transactions, setTransactions] = useState([]);
-  const [selectedTransactions, setSelectedTransactions] = useState([]);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [currentCalendarDate, setCurrentCalendarDate] = useState(
     new Date().toISOString().split("T")[0]
   );
   const [selectedTransactionId, setSelectedTransactionId] = useState(null);
+  const [calendarTitle, setCalendarTitle] = useState("월 선택");
   const calendarRef = useRef(null);
 
   const fetchTransactions = useCallback(async () => {
     try {
-      const response = await axios.get(`${WEB_APP_URL}?action=getTransactions`);
-      const transactions = response.data;
-      setTransactions(transactions);
-
-      const dailyMap = {};
-      transactions.forEach((trans) => {
-        const dateStr = trans.date.split("T")[0];
-        const amount = parseInt(trans.amount);
-        const vatIn = parseInt(trans.vatInput) || 0;
-        const vatOut = parseInt(trans.vatOutput) || 0;
-        const netAmount = isCalendarIncomeType(trans.type)
-          ? amount - vatOut
-          : isCalendarExpenseType(trans.type)
-          ? amount - vatIn
-          : 0;
-
-        if (!dailyMap[dateStr]) {
-          dailyMap[dateStr] = { income: 0, expense: 0 };
-        }
-
-        if (isCalendarIncomeType(trans.type)) {
-          dailyMap[dateStr].income += netAmount;
-        } else if (isCalendarExpenseType(trans.type)) {
-          dailyMap[dateStr].expense += netAmount;
-        }
-      });
-
-      const calendarEvents = Object.entries(dailyMap).map(
-        ([date, { income, expense }]) => ({
-          title: "",
-          date,
-          income,
-          expense,
-        })
-      );
-
-      setEvents(calendarEvents);
-
-      if (selectedDate) {
-        const filtered = transactions.filter((trans) => {
-          const matchDate = trans.date.split("T")[0] === selectedDate;
-          const includeType = isDisplayType(trans.type);
-          return matchDate && includeType;
-        });
-        setSelectedTransactions(filtered);
-      }
+      const response = await getTransactions();
+      setTransactions(response.data);
     } catch (error) {
       console.error("거래내역 조회 오류:", error);
       return false;
     }
     return true;
-  }, [selectedDate]);
+  }, []);
 
   useEffect(() => {
     fetchTransactions();
   }, [fetchTransactions]);
 
-  useEffect(() => {
-    if (activeTab === "calendar") {
-      const timer = setTimeout(() => {
-        const titleElement = document.querySelector(".fc-toolbar-title");
-        if (titleElement) {
-          const handleClick = () => setShowDatePicker(true);
-          titleElement.addEventListener("click", handleClick);
-          return () => titleElement.removeEventListener("click", handleClick);
-        }
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [activeTab]);
+  const events = useMemo(() => calendarEvents(transactions), [transactions]);
+  const selectedTransactions = useMemo(() => transactions.filter(
+    (item) => item.date.split("T")[0] === selectedDate && isDisplayType(item.type)
+  ), [transactions, selectedDate]);
 
-  const handleDateClick = (arg) => {
-    if (isCopying) return;
-    const formattedDate = arg.dateStr;
-    setSelectedDate(formattedDate);
-    const filtered = transactions.filter((trans) => {
-      const matchDate = trans.date.split("T")[0] === formattedDate;
-      const includeType = isDisplayType(trans.type);
-      return matchDate && includeType;
-    });
-    setSelectedTransactions(filtered);
-    if (calendarRef.current) {
-      const calendarApi = calendarRef.current.getApi();
-      calendarApi.refetchEvents();
-    }
+  const handleDateClick = ({ dateStr }) => {
+    if (!isCopying) setSelectedDate(dateStr);
   };
 
   const handleDateSelect = () => {
@@ -146,7 +64,6 @@ function App() {
 
   const handleModalClose = () => {
     setShowModal(false);
-    fetchTransactions();
   };
 
   const handleEditModalClose = () => {
@@ -157,33 +74,10 @@ function App() {
     setSelectedTransactionId(id);
   };
 
-  const getMonthlySummary = () => {
-    const filtered = transactions.filter((t) => {
-      const date = new Date(t.date);
-      return (
-        date.getFullYear() === selectedYear &&
-        date.getMonth() + 1 === selectedMonth
-      );
-    });
-    const summaryFiltered = filtered.filter((t) => !isCashType(t.type));
-
-    let income = 0;
-    let expense = 0;
-
-    summaryFiltered.forEach((t) => {
-      const amount = parseInt(t.amount) || 0;
-      const vatInput = parseInt(t.vatInput) || 0;
-      const vatOutput = parseInt(t.vatOutput) || 0;
-
-      if (isIncomeType(t.type)) {
-        income += amount - vatOutput;
-      } else if (isExpenseType(t.type)) {
-        expense += amount - vatInput;
-      }
-    });
-
-    return { income, expense, total: income - expense };
-  };
+  const { income, expense, total } = useMemo(
+    () => monthlySummary(transactions, selectedYear, selectedMonth),
+    [transactions, selectedYear, selectedMonth]
+  );
 
   const years = Array.from(
     { length: 11 },
@@ -205,46 +99,41 @@ function App() {
           {activeTab === "calendar" ? "📊" : "📅"}
         </button>
 
-        {(() => {
-          const { income, expense, total } = getMonthlySummary();
-          return (
-            <div style={{ textAlign: "center", marginTop: "1rem" }}>
-              <div
-                style={{
-                  fontSize: "2.5rem",
-                  fontWeight: "bold",
-                  color: total >= 0 ? "limegreen" : "tomato",
-                }}
-              >
-                {total >= 0 ? "" : "-"}
-                {Math.abs(total).toLocaleString()}원
-              </div>
-              <div
-                style={{
-                  fontSize: "1.1rem",
-                  marginTop: "0.5rem",
-                  color: "#333",
-                  display: "flex",
-                  justifyContent: "center",
-                  gap: "2rem",
-                }}
-              >
-                <span>
-                  <span style={{ color: "#666" }}>수입 </span>
-                  <span style={{ color: "limegreen" }}>
-                    {income.toLocaleString()}원
-                  </span>
-                </span>
-                <span>
-                  <span style={{ color: "#666" }}>경비 </span>
-                  <span style={{ color: "tomato" }}>
-                    {expense.toLocaleString()}원
-                  </span>
-                </span>
-              </div>
-            </div>
-          );
-        })()}
+        <div style={{ textAlign: "center", marginTop: "1rem" }}>
+          <div
+            style={{
+              fontSize: "2.5rem",
+              fontWeight: "bold",
+              color: total >= 0 ? "limegreen" : "tomato",
+            }}
+          >
+            {total >= 0 ? "" : "-"}
+            {Math.abs(total).toLocaleString()}원
+          </div>
+          <div
+            style={{
+              fontSize: "1.1rem",
+              marginTop: "0.5rem",
+              color: "#333",
+              display: "flex",
+              justifyContent: "center",
+              gap: "2rem",
+            }}
+          >
+            <span>
+              <span style={{ color: "#666" }}>수입 </span>
+              <span style={{ color: "limegreen" }}>
+                {income.toLocaleString()}원
+              </span>
+            </span>
+            <span>
+              <span style={{ color: "#666" }}>경비 </span>
+              <span style={{ color: "tomato" }}>
+                {expense.toLocaleString()}원
+              </span>
+            </span>
+          </div>
+        </div>
       </header>
 
       {activeTab === "accounts" ? (
@@ -314,9 +203,16 @@ function App() {
             initialDate={currentCalendarDate}
             events={events}
             dateClick={handleDateClick}
+            customButtons={{
+              selectMonth: {
+                text: calendarTitle,
+                hint: "월 선택",
+                click: () => setShowDatePicker(true),
+              },
+            }}
             headerToolbar={{
               left: "prev",
-              center: "title",
+              center: "selectMonth",
               right: "next",
             }}
             eventBackgroundColor="transparent"
@@ -340,6 +236,7 @@ function App() {
               );
             }}
             datesSet={(dateInfo) => {
+              setCalendarTitle(dateInfo.view.title);
               setSelectedYear(dateInfo.view.currentStart.getFullYear());
               setSelectedMonth(dateInfo.view.currentStart.getMonth() + 1);
               setCurrentCalendarDate(
@@ -371,6 +268,7 @@ function App() {
       {showModal && (
         <TransactionModal
           onClose={handleModalClose}
+          onSaved={fetchTransactions}
           initialDate={selectedDate || new Date().toISOString().split("T")[0]}
         />
       )}
