@@ -22,8 +22,12 @@ header h1 {
 }
 
 /* FullCalendar의 날짜 표시 부분 스타일링 */
-.fc-toolbar-title {
-  font-size: 18px;
+.fc .fc-toolbar .fc-selectMonth-button {
+  --fc-button-bg-color: transparent;
+  --fc-button-hover-bg-color: transparent;
+  --fc-button-active-bg-color: transparent;
+  font-size: 1.75em;
+  line-height: normal;
   font-weight: bold;
   color: #333;
   cursor: pointer;
@@ -61,7 +65,7 @@ header h1 {
   padding: 4px;
 }
 
-.fc-toolbar-title:hover {
+.fc .fc-toolbar .fc-selectMonth-button:hover {
   color: #4CAF50;
 }
 
