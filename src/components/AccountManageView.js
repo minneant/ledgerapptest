@@ -1,538 +1,148 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { postForm } from "../postForm";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import "./AccountManageView.css";
 
-function AccountManageView({ webAppUrl, onBack }) {
+const types = ["수입", "비용", "자본", "자산", "부채"];
+const vatNames = ["부가세매입세액", "부가세매출세액"];
+const isFixed = row => vatNames.includes(row.originalName.split(".").pop());
+const prefixes = { 수입: "", 비용: "", 자본: "A", 자산: "B", 부채: "C" };
+
+export default function AccountManageView({ webAppUrl, onBack }) {
   const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [baseline, setBaseline] = useState([]);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [target, setTarget] = useState(null);
+  const drag = useRef(null);
+  const nextId = useRef(0);
 
-  const typeOptions = useMemo(
-    () => ["수입", "비용", "자본", "자산", "부채"],
-    []
-  );
-
-  const fetchAccounts = useCallback(async () => {
-    try {
-      setLoading(true);
-
-      const response = await fetch(`${webAppUrl}?action=getAccounts`);
-      const data = await response.json();
-
-      const mapped = (data || []).map((item, index) => ({
-        id: `${Date.now()}-${index}-${Math.random()}`,
-        originalName: item.name || "",
-        type: item.type || "비용",
-        order:
-          item.order && !Number.isNaN(Number(item.order))
-            ? Number(item.order)
-            : index + 1,
-        displayName: item.displayName || extractDisplayName(item.name || ""),
-        vatApplicable: item.vatApplicable === "O" ? "O" : "",
-      }));
-
-      setRows(mapped);
-    } catch (error) {
-      console.error("계정 목록 조회 오류:", error);
-      setMessage("계정 목록을 불러오지 못했습니다.");
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(async () => {
+    setReady(false);
+    const response = await fetch(`${webAppUrl}?action=getAccounts`);
+    const accounts = await response.json();
+    if (!response.ok || !Array.isArray(accounts)) throw new Error("계정 목록을 불러오지 못했습니다.");
+    const loaded = accounts.map((item, i) => ({
+      id: String(i), originalName: item.name, displayName: item.displayName ?? item.name.replace(/^[^.]*\./, ""),
+      type: item.type, order: item.order, vatApplicable: item.vatApplicable || "",
+    })).sort((a, b) => Number(a.order) - Number(b.order));
+    setBaseline(loaded);
+    setRows(loaded);
+    setReady(true);
   }, [webAppUrl]);
 
-  useEffect(() => {
-    fetchAccounts();
-  }, [fetchAccounts]);
+  useEffect(() => { load().catch(error => setMessage(error.message)); }, [load]);
 
-  const makeEmptyRow = (overrides = {}) => ({
-    id: `${Date.now()}-${Math.random()}`,
-    originalName: "",
-    type: "비용",
-    order: 1,
-    displayName: "",
-    vatApplicable: "",
-    ...overrides,
-  });
+  const fixed = rows.filter(isFixed);
+  const editable = rows.filter(row => !isFixed(row));
+  const groupTypes = [...new Set([...types, ...editable.map(row => row.type)])];
+  const groups = groupTypes.map(type => ({ type, items: editable.filter(row => row.type === type) }));
 
-  const resequenceWithinType = (targetRows) => {
-    const grouped = {};
+  const originals = new Map(baseline.map(row => [row.id, row]));
+  const remaining = new Set(rows.map(row => row.id));
+  const deleted = baseline.filter(row => !remaining.has(row.id));
 
-    targetRows.forEach((row) => {
-      const type = row.type || "비용";
-      if (!grouped[type]) grouped[type] = [];
-      grouped[type].push({ ...row });
-    });
-
-    Object.keys(grouped).forEach((type) => {
-      grouped[type]
-        .sort((a, b) => {
-          const aOrder = Number(a.order) || 9999;
-          const bOrder = Number(b.order) || 9999;
-          return aOrder - bOrder;
-        })
-        .forEach((row, index) => {
-          row.order = index + 1;
-        });
-    });
-
-    return targetRows.map((row) => {
-      const typeRows = grouped[row.type || "비용"] || [];
-      const found = typeRows.find((r) => r.id === row.id);
-      return found ? found : row;
-    });
-  };
-
-  const handleChange = (id, field, value) => {
-    setRows((prev) => {
-      let updated = prev.map((row) =>
-        row.id === id
-          ? {
-              ...row,
-              [field]:
-                field === "order"
-                  ? value === ""
-                    ? ""
-                    : Number(value)
-                  : value,
-            }
-          : row
-      );
-
-      if (field === "type") {
-        updated = resequenceWithinType(updated);
-      }
-
-      return updated;
-    });
-  };
-
-  const handleInsertAbove = (index) => {
-    setRows((prev) => {
-      const baseRow = prev[index];
-      const newRow = makeEmptyRow({
-        type: baseRow?.type || "비용",
-        order: Number(baseRow?.order) || 1,
-      });
-      const next = [...prev];
-      next.splice(index, 0, newRow);
-      return resequenceWithinType(next);
-    });
-    setMessage("");
-  };
-
-  const handleInsertBelow = (index) => {
-    setRows((prev) => {
-      const baseRow = prev[index];
-      const newRow = makeEmptyRow({
-        type: baseRow?.type || "비용",
-        order: (Number(baseRow?.order) || 1) + 1,
-      });
-      const next = [...prev];
-      next.splice(index + 1, 0, newRow);
-      return resequenceWithinType(next);
-    });
-    setMessage("");
-  };
-
-  const handleAddRow = () => {
-    setRows((prev) => {
-      const costRows = prev.filter((row) => row.type === "비용");
-      const nextOrder = costRows.length + 1;
-      const next = [
-        ...prev,
-        makeEmptyRow({
-          type: "비용",
-          order: nextOrder,
-        }),
-      ];
-      return resequenceWithinType(next);
-    });
-    setMessage("");
-  };
-
-  const handleDeleteRow = (id) => {
-    setRows((prev) => {
-      const next = prev.filter((row) => row.id !== id);
-      return resequenceWithinType(next);
-    });
-    setMessage("");
-  };
-
-  const handleNormalizeOrders = () => {
-    setRows((prev) => resequenceWithinType(prev));
-    setMessage("유형별 순서를 정리했습니다.");
-  };
-
-  const validateRows = () => {
-    if (rows.length === 0) {
-      return "저장할 계정이 없습니다.";
+  function changeLabel(row, index, peers) {
+    const original = originals.get(row.id);
+    if (!original) return "신규";
+    const labels = [];
+    if (["type", "displayName", "vatApplicable"].some(key => original[key] !== row[key])) labels.push("수정됨");
+    if (row.moved && original.type === row.type && peers.some((peer, i) => {
+      const before = originals.get(peer.id);
+      return before?.type === original.type && peer.id !== row.id &&
+        (Number(before.order) < Number(original.order)) !== (i < index);
+    })) {
+      labels.push(Number(original.order) === index + 1 ? "순서 변경" : `순서 ${original.order} → ${index + 1}`);
     }
+    return labels.join(" · ");
+  }
 
-    for (const row of rows) {
-      if (!row.type || !String(row.type).trim()) {
-        return "유형이 비어 있는 행이 있습니다.";
-      }
-      if (!row.displayName || !String(row.displayName).trim()) {
-        return "계정명이 비어 있는 행이 있습니다.";
-      }
-      if (
-        row.order === "" ||
-        Number.isNaN(Number(row.order)) ||
-        Number(row.order) <= 0
-      ) {
-        return "순서는 1 이상의 숫자여야 합니다.";
-      }
-      if (row.vatApplicable !== "" && row.vatApplicable !== "O") {
-        return "부가세대상은 O 또는 빈칸만 가능합니다.";
-      }
-    }
+  function change(row, field, value) {
+    const updated = { ...row, [field]: value };
+    setRows(prev => field === "type" ? [...prev.filter(r => r.id !== row.id), updated]
+      : prev.map(r => r.id === row.id ? updated : r));
+  }
 
-    return "";
-  };
+  function insert(type, anchor, offset = 0) {
+    const row = { id: "new-" + nextId.current++, type, originalName: "", displayName: "", vatApplicable: "" };
+    setRows(prev => {
+      const next = [...prev];
+      next.splice(anchor ? next.indexOf(anchor) + offset : next.length, 0, row);
+      return next;
+    });
+  }
 
-  const handleSave = async () => {
-    if (saving) return;
+  function move(source, destination) {
+    if (!destination || source.type !== destination.type || source.id === destination.id) return;
+    setRows(prev => {
+      const next = [...prev];
+      const to = next.findIndex(r => r.id === destination.id);
+      const from = next.findIndex(r => r.id === source.id);
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, { ...moved, moved: true });
+      return next;
+    });
+  }
 
-    const validationMessage = validateRows();
-    if (validationMessage) {
-      setMessage(validationMessage);
-      alert(validationMessage);
+  function underPointer(event, source) {
+    const id = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-row-id]")?.dataset.rowId;
+    return editable.find(r => r.id === id && r.type === source.type);
+  }
+
+  async function save() {
+    const accounts = groups.flatMap(({ items }) => items.map((row, index) => ({ ...row, order: index + 1 }))).concat(fixed)
+      .map(({ originalName, displayName, type, order, vatApplicable }) => ({ originalName, displayName: displayName.trim(), type, order, vatApplicable }));
+    if (editable.some(row => !row.displayName.trim() || vatNames.includes(row.displayName.trim()))) {
+      setMessage("일반 계정명에는 빈 이름이나 고정 부가세 계정명을 사용할 수 없습니다.");
       return;
     }
-
+    setBusy(true);
     try {
-      setSaving(true);
-      setMessage("");
-
-      const payload = rows.map((row) => ({
-        originalName: row.originalName || "",
-        type: row.type,
-        order: Number(row.order),
-        displayName: String(row.displayName || "").trim(),
-        vatApplicable: row.vatApplicable === "O" ? "O" : "",
-      }));
-
-      const body =
-        "data=" +
-        encodeURIComponent(JSON.stringify({ accounts: payload }));
-
-      const response = await postForm(`${webAppUrl}?action=saveAccounts`, body);
-
-      const text = await response.text();
-      console.log("saveAccounts raw response:", text);
-
-      let result;
-      try {
-        result = JSON.parse(text);
-      } catch (e) {
-        throw new Error("서버 응답이 JSON 형식이 아닙니다: " + text);
-      }
-
-      console.log("saveAccounts parsed result:", result);
-
-      if (result?.status === "success") {
-        await fetchAccounts();
-        const successMsg =
-          result?.message || "계정표가 저장되었습니다.";
-        setMessage(successMsg);
-        alert(successMsg);
-      } else {
-        const failMsg =
-          result?.message || "계정 저장에 실패했습니다.";
-        setMessage(failMsg);
-        alert(failMsg);
-      }
-    } catch (error) {
-      console.error("계정 저장 오류:", error);
-      const errMsg = "계정 저장 중 오류가 발생했습니다: " + error.message;
-      setMessage(errMsg);
-      alert(errMsg);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return <div style={{ padding: "1rem" }}>계정 목록 불러오는 중...</div>;
+      const response = await postForm(`${webAppUrl}?action=saveAccounts`, "data=" + encodeURIComponent(JSON.stringify({ accounts })));
+      const result = await response.json();
+      if (!response.ok || result.status !== "success") throw new Error(result.message || "저장에 실패했습니다.");
+      await load();
+      setMessage(result.message || "계정표를 저장했습니다.");
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
   }
 
-  return (
-    <div style={{ padding: "1rem" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "1rem",
-          gap: "12px",
-          flexWrap: "wrap",
-        }}
-      >
-        <h2 style={{ margin: 0 }}>계정관리</h2>
-
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <button onClick={handleAddRow} style={secondaryButtonStyle}>
-            + 새 행 추가
-          </button>
-          <button onClick={handleNormalizeOrders} style={secondaryButtonStyle}>
-            순서 정리
-          </button>
-          <button onClick={onBack} style={secondaryButtonStyle}>
-            ← 차트로
-          </button>
-        </div>
-      </div>
-
-      {message && (
-        <div
-          style={{
-            marginBottom: "1rem",
-            padding: "10px 12px",
-            background: "#f5f5f5",
-            border: "1px solid #ddd",
-            borderRadius: "6px",
-            fontSize: "14px",
-            whiteSpace: "pre-wrap",
-          }}
-        >
-          {message}
-        </div>
-      )}
-
-      <div style={{ overflowX: "auto" }}>
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            background: "#fff",
-            minWidth: "920px",
-          }}
-        >
-          <thead>
-            <tr>
-              <th style={thStyle}>유형</th>
-              <th style={thStyle}>순서</th>
-              <th style={thStyle}>계정명</th>
-              <th style={thStyle}>부가세대상</th>
-              <th style={thStyle}>예상 코드</th>
-              <th style={thStyle}>작업</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={row.id}>
-                <td style={tdStyle}>
-                  <select
-                    value={row.type}
-                    onChange={(e) =>
-                      handleChange(row.id, "type", e.target.value)
-                    }
-                    style={inputStyle}
-                  >
-                    {typeOptions.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-
-                <td style={tdStyle}>
-                  <input
-                    type="number"
-                    min="1"
-                    value={row.order}
-                    onChange={(e) =>
-                      handleChange(row.id, "order", e.target.value)
-                    }
-                    style={smallInputStyle}
-                  />
-                </td>
-
-                <td style={tdStyle}>
-                  <input
-                    value={row.displayName}
-                    onChange={(e) =>
-                      handleChange(row.id, "displayName", e.target.value)
-                    }
-                    placeholder="예: 상품매입"
-                    style={inputStyle}
-                  />
-                </td>
-
-                <td style={tdStyle}>
-                  <select
-                    value={row.vatApplicable}
-                    onChange={(e) =>
-                      handleChange(row.id, "vatApplicable", e.target.value)
-                    }
-                    style={smallInputStyle}
-                  >
-                    <option value="">빈칸</option>
-                    <option value="O">O</option>
-                  </select>
-                </td>
-
-                <td style={tdStyle}>
-                  <span style={{ color: "#666" }}>
-                    {previewCode(row.type, row.order)}
-                  </span>
-                </td>
-
-                <td style={tdStyle}>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: "6px",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <button
-                      onClick={() => handleInsertAbove(index)}
-                      style={miniButtonStyle}
-                    >
-                      위삽입
-                    </button>
-                    <button
-                      onClick={() => handleInsertBelow(index)}
-                      style={miniButtonStyle}
-                    >
-                      아래삽입
-                    </button>
-                    <button
-                      onClick={() => handleDeleteRow(row.id)}
-                      style={deleteButtonStyle}
-                    >
-                      삭제
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div
-        style={{
-          marginTop: "16px",
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "8px",
-          flexWrap: "wrap",
-        }}
-      >
-        <button onClick={fetchAccounts} style={secondaryButtonStyle}>
-          새로고침
-        </button>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          style={saveButtonStyle}
-        >
-          {saving ? "저장 중..." : "전체 저장"}
-        </button>
-      </div>
-
-      <div style={{ marginTop: "14px", fontSize: "13px", color: "#666" }}>
-        저장 시 유형별로 자동 정렬되고 번호가 다시 부여됩니다. 거래내역에 사용된
-        계정명은 함께 치환되고, 복식부기장부는 전체 재생성됩니다.
-      </div>
-    </div>
-  );
+  return <main className="account-manager">
+    <div className="am-heading"><h2>계정관리</h2><button onClick={onBack} disabled={busy}>← 차트로</button></div>
+    {message && <p role="status">{message}</p>}
+    {!ready ? <p>{message ? <button onClick={() => load().catch(e => setMessage(e.message))}>다시 조회</button> : "계정 목록을 불러오는 중…"}</p> :
+      <fieldset disabled={busy}>
+        <p className="am-help">왼쪽 손잡이를 끌거나 손잡이에서 ↑ ↓ 키를 눌러 같은 유형 안의 순서를 바꾸세요.</p>
+        {groups.filter(({ type, items }) => types.slice(0, 3).includes(type) || items.length).map(({ type, items }) =>
+          <section key={type} className="am-group" data-type={type}>
+            <h3>{type} <small>{items.length}개</small></h3>
+            {items.map((row, i) => {
+              const label = changeLabel(row, i, items);
+              return <div data-change={label || undefined} key={row.id} data-row-id={row.id} className={"am-row" + (target === row.id ? " am-target" : "")}>
+              <button className="am-grip" aria-label={row.displayName + " 순서 이동"}
+                onPointerDown={e => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = row.id; }}
+                onPointerMove={e => { if (drag.current === row.id) setTarget(underPointer(e, row)?.id ?? null); }}
+                onPointerUp={e => { if (drag.current === row.id) move(row, underPointer(e, row)); drag.current = null; setTarget(null); }}
+                onLostPointerCapture={() => { drag.current = null; setTarget(null); }}
+                onKeyDown={e => {
+                  if (["ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); move(row, items[i + (e.key === "ArrowUp" ? -1 : 1)]); }
+                }}>⠿</button>
+              <code>{(prefixes[type] ?? "Z") + String(i + 1).padStart(type === "수입" ? 3 : 2, "0")}</code>
+              <input className="am-name" aria-label="계정명" placeholder="계정명" value={row.displayName} onChange={e => change(row, "displayName", e.target.value)} />
+              <select aria-label="유형" value={type} onChange={e => change(row, "type", e.target.value)}>{groupTypes.map(t => <option key={t}>{t}</option>)}</select>
+              <label><input type="checkbox" checked={row.vatApplicable === "O"} onChange={e => change(row, "vatApplicable", e.target.checked ? "O" : "")} /> 부가세</label>
+              <div className="am-actions"><button onClick={() => insert(type, row)}>위 삽입</button><button onClick={() => insert(type, row, 1)}>아래 삽입</button>
+                <button className="am-delete" onClick={() => setRows(prev => prev.filter(r => r.id !== row.id))}>삭제</button></div>
+              {label && <small className="am-change-label">{label}</small>}
+            </div>; })}
+            {!items.length && <button className="am-empty" onClick={() => insert(type)}>+ {type} 계정 추가</button>}
+          </section>)}
+        <section className="am-fixed"><h3>부가세 계정</h3>{fixed.map(row => <div key={row.id}>{row.originalName} <small>수정불가</small></div>)}</section>
+        <div className="am-footer"><span>저장하면 계정 코드와 기존 장부에 반영됩니다.</span>
+          {deleted.length > 0 && <ul className="am-deleted" aria-label="삭제 예정 계정">{deleted.map(row =>
+            <li key={row.id}>{row.originalName} 삭제 예정</li>)}</ul>}
+          <button onClick={() => load().catch(e => setMessage(e.message))}>새로고침</button>
+          <button className="am-save" onClick={save}>{busy ? "저장 중…" : "전체 저장"}</button></div>
+      </fieldset>}
+  </main>;
 }
-
-function extractDisplayName(fullName) {
-  const value = String(fullName || "");
-  const dotIndex = value.indexOf(".");
-  return dotIndex >= 0 ? value.slice(dotIndex + 1).trim() : value.trim();
-}
-
-function previewCode(type, order) {
-  const seq = Number(order) || 1;
-
-  if (type === "수입") {
-    return String(seq).padStart(3, "0");
-  }
-  if (type === "비용") {
-    return String(seq).padStart(2, "0");
-  }
-  if (type === "자본") {
-    return `A${String(seq).padStart(2, "0")}`;
-  }
-  if (type === "자산") {
-    return `B${String(seq).padStart(2, "0")}`;
-  }
-  if (type === "부채") {
-    return `C${String(seq).padStart(2, "0")}`;
-  }
-
-  return `Z${String(seq).padStart(2, "0")}`;
-}
-
-const thStyle = {
-  border: "1px solid #ddd",
-  padding: "10px",
-  background: "#f7f7f7",
-  textAlign: "left",
-  fontSize: "14px",
-  whiteSpace: "nowrap",
-};
-
-const tdStyle = {
-  border: "1px solid #ddd",
-  padding: "10px",
-  fontSize: "14px",
-  verticalAlign: "middle",
-};
-
-const inputStyle = {
-  width: "100%",
-  padding: "8px",
-  boxSizing: "border-box",
-};
-
-const smallInputStyle = {
-  width: "100%",
-  padding: "8px",
-  boxSizing: "border-box",
-  minWidth: "80px",
-};
-
-const secondaryButtonStyle = {
-  background: "#fff",
-  border: "1px solid #ccc",
-  padding: "8px 12px",
-  cursor: "pointer",
-  borderRadius: "6px",
-};
-
-const miniButtonStyle = {
-  background: "#f5f5f5",
-  border: "1px solid #ccc",
-  padding: "6px 8px",
-  cursor: "pointer",
-  borderRadius: "6px",
-  fontSize: "12px",
-};
-
-const deleteButtonStyle = {
-  background: "#fff0f0",
-  border: "1px solid #e0b4b4",
-  padding: "6px 8px",
-  cursor: "pointer",
-  borderRadius: "6px",
-  fontSize: "12px",
-  color: "#b00020",
-};
-
-const saveButtonStyle = {
-  background: "#4caf50",
-  color: "#fff",
-  border: "none",
-  padding: "8px 14px",
-  cursor: "pointer",
-  borderRadius: "6px",
-};
-
-export default AccountManageView;

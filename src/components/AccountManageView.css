@@ -1,0 +1,48 @@
+.account-manager { max-width: 1100px; margin: auto; color: #26352e; padding: clamp(8px, 2vw, 24px); }
+.account-manager fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.am-heading, .am-footer, .am-actions { display: flex; align-items: center; gap: 6px; }
+.am-heading { justify-content: space-between; }
+.am-heading h2, .account-manager h3 { margin: 0; }
+.account-manager button, .account-manager select, .am-name { border: 1px solid #ced8d1; background: white; border-radius: 6px; padding: 6px 9px; color: inherit; font: inherit; }
+.account-manager button { cursor: pointer; }
+.account-manager button:hover { background: #eff4f0; }
+.am-help, .am-footer span { color: #52645a; font-size: .86rem; }
+.am-group { --accent: #497b68; --tint: #edf5ef; margin: 18px 0; border: 1px solid #dae1dc; border-radius: 10px; overflow: hidden; }
+.am-group[data-type="비용"] { --accent: #a4633c; --tint: #fbf2e9; }
+.am-group[data-type="자본"] { --accent: #506d93; --tint: #edf2f8; }
+.am-group h3 { border-left: 5px solid var(--accent); background: var(--tint); padding: 10px 14px; font-size: 1rem; }
+.am-group small, .am-fixed small { font-weight: normal; font-size: .77rem; color: #54635b; margin-left: 5px; }
+.am-row { display: grid; grid-template-columns: auto 3ch minmax(90px,1fr) auto auto auto; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid #e8ede9; font-size: .86rem; }
+.am-row.am-target { background: var(--tint); outline: 2px solid var(--accent); outline-offset: -2px; }
+.am-name { min-width: 0; }
+.account-manager .am-grip { touch-action: none; cursor: grab; border: 0; font-size: 1.35rem; color: #5c6961; }
+.am-row code { color: var(--accent); }
+.am-row label { white-space: nowrap; }
+.am-actions button, .am-empty { font-size: .78rem; }
+.am-actions .am-delete { color: #984b43; }
+.am-empty { margin: 10px; }
+.am-fixed { padding: 14px 18px; background: #f1f2f2; border-radius: 10px; color: #52605a; }
+.am-fixed h3 { font-size: 1rem; margin-bottom: 7px; }
+.am-fixed div { padding: 4px 0; }
+.am-footer { flex-wrap: wrap; justify-content: flex-end; padding: 16px 0; }
+.am-footer span { margin-right: auto; }
+.account-manager .am-save { background: #275e46; color: white; }
+@media (max-width: 700px) {
+  .am-row { grid-template-columns: auto auto minmax(80px,1fr) auto; gap: 6px; }
+  .am-row label { grid-column: 2 / 4; }
+  .am-actions { grid-column: 4; }
+  .am-row select { grid-column: 4; justify-self: end; }
+}
+@media (max-width: 480px) {
+  .am-row { grid-template-columns: auto auto minmax(0,1fr); }
+  .am-row select { grid-column: 1 / 3; justify-self: start; }
+  .am-row label { grid-column: 3; }
+  .am-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+
+.am-row[data-change] { background: #fff8e9; box-shadow: inset 3px 0 #bc8732; }
+.am-row[data-change="신규"] { background: #edf8f0; box-shadow: inset 3px 0 #388350; }
+.am-row .am-change-label { grid-column: 1 / -1; margin: 0 0 0 6px; color: #795519; font-weight: 600; }
+.am-row[data-change="신규"] .am-change-label { color: #28683c; }
+.am-deleted { padding: 0; margin: 0 8px; list-style: none; font-size: .86rem; color: #a72e32; }
+
