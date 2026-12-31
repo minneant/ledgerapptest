@@ -1,3 +1,4 @@
+import { BalanceView, ExpenseView } from "./components/LedgerReports";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -18,6 +19,8 @@ function App() {
   const [activeTab, setActiveTab] = useState("calendar");
   const [exportLedger, setExportLedger] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
+  const [reportLoading, setReportLoading] = useState(true);
+  const [reportError, setReportError] = useState("");
   const [transactions, setTransactions] = useState([]);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
@@ -31,10 +34,15 @@ function App() {
   const fetchTransactions = useCallback(async () => {
     try {
       const response = await getTransactions();
+      if (!Array.isArray(response.data)) throw new Error("거래 응답 오류");
       setTransactions(response.data);
+      setReportError("");
     } catch (error) {
       console.error("거래내역 조회 오류:", error);
+      setReportError("거래 내역을 불러오지 못했습니다.");
       return false;
+    } finally {
+      setReportLoading(false);
     }
     return true;
   }, []);
@@ -87,12 +95,12 @@ function App() {
 
   return (
     <div className="app">
-      <header>
+      {activeTab === "calendar" && <header>
         <button
           className="toggle-btn"
           disabled={isCopying}
           onClick={() => {
-            if (activeTab === "calendar") setActiveTab("chart");
+            if (activeTab === "calendar") setActiveTab("expenses");
             else setActiveTab("calendar");
           }}
         >
@@ -134,13 +142,23 @@ function App() {
             </span>
           </div>
         </div>
-      </header>
+      </header>}
+      {["expenses", "chart", "balance"].includes(activeTab) && <nav className="ledger-nav" aria-label="장부 화면">
+        {[["calendar", "달력"], ["expenses", "월별 지출"], ["chart", "차대변"], ["balance", "계정 잔액"]].map(([tab, label]) =>
+          <button key={tab} type="button" aria-current={activeTab === tab ? "page" : undefined}
+            onClick={() => setActiveTab(tab)}>{label}</button>)}
+      </nav>}
 
       {activeTab === "accounts" ? (
         <AccountManageView
           webAppUrl={WEB_APP_URL}
           onBack={() => setActiveTab("chart")}
         />
+      ) : activeTab === "expenses" ? (
+        <ExpenseView transactions={transactions} loading={reportLoading} error={reportError}
+          initialMonth={`${selectedYear}-${String(selectedMonth).padStart(2, "0")}`} />
+      ) : activeTab === "balance" ? (
+        <BalanceView transactions={transactions} loading={reportLoading} error={reportError} />
       ) : activeTab === "chart" ? (
         <div>
           <div
@@ -259,7 +277,7 @@ function App() {
         </>
       )}
 
-      {activeTab !== "chart" && !isCopying && (
+      {activeTab === "calendar" && !isCopying && (
         <button className="add-btn" onClick={() => setShowModal(true)}>
           +
         </button>
