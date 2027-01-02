@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getLedger } from "../ledgerApi";
-import { balanceReport, balanceStart, expenseReport, todayInKorea } from "../ledgerReports";
+import { balanceReport, balanceStart, dateOnly, expenseReport, todayInKorea } from "../ledgerReports";
 import "./LedgerReports.css";
 
 const won = value => `${value.toLocaleString("ko-KR")}원`;
@@ -15,6 +15,15 @@ export function ExpenseView({ transactions, initialMonth, loading, error }) {
   const year = Number(month.slice(0, 4));
   const monthNumber = Number(month.slice(5));
   const quarter = Math.ceil(monthNumber / 3);
+  const years = useMemo(() => {
+    const available = new Set([Number(todayInKorea().slice(0, 4))]);
+    for (const transaction of transactions) {
+      const date = dateOnly(transaction.date);
+      if (date) available.add(Number(date.slice(0, 4)));
+    }
+    return [...available].sort((a, b) => b - a);
+  }, [transactions]);
+  const yearOptions = years.includes(year) ? years : [...years, year].sort((a, b) => b - a);
   const lastDay = (y, m) => new Date(y, m, 0).getDate();
   const monthText = m => String(m).padStart(2, "0");
   const firstMonth = mode === "year" ? 1 : mode === "quarter" ? (quarter - 1) * 3 + 1 : monthNumber;
@@ -43,9 +52,12 @@ export function ExpenseView({ transactions, initialMonth, loading, error }) {
     </div>
     <div className="period-controls">
       {mode === "month" && <label>조회 월 <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} /></label>}
-      {(mode === "quarter" || mode === "year") && <label>연도 <input type="number" min="1900" max="9999" value={year} onChange={e => {
-        const y = Number(e.target.value); if (y >= 1900 && y <= 9999) setMonth(`${y}-${monthText(monthNumber)}`);
-      }} /></label>}
+      {(mode === "quarter" || mode === "year") && <label>연도 <select value={year} onChange={e => {
+        setMonth(`${e.target.value}-${monthText(monthNumber)}`);
+        setSelected(null);
+      }}>
+        {yearOptions.map(option => <option key={option} value={option}>{option}년</option>)}
+      </select></label>}
       {mode === "quarter" && <label>분기 <select value={quarter} onChange={e => setMonth(`${year}-${monthText((Number(e.target.value) - 1) * 3 + 1)}`)}>
         {[1, 2, 3, 4].map(q => <option key={q} value={q}>{q}분기</option>)}</select></label>}
       {mode === "custom" && <><label>시작일 <input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
