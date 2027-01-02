@@ -28,3 +28,10 @@
   .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .balance-table { font-size: .85rem; }
 }
+.period-controls { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.period-controls label, .report-heading label { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
+.period-controls input, .period-controls select, .report-heading select { max-width: 160px; padding: 7px; border: 1px solid #aebfb6; border-radius: 7px; background: white; font: inherit; color: inherit; }
+.expense-pie { position: relative; isolation: isolate; }
+.pie-label { position: absolute; z-index: 3; transform: translate(-50%, -50%); color: white; font-size: clamp(.7rem, 2.8vw, .95rem); font-weight: 700; text-shadow: 0 1px 3px #1a302a; pointer-events: none; }
+.pie-highlight { position: absolute; inset: 0; border-radius: 50%; z-index: 1; box-shadow: 0 0 0 5px #163e31; filter: brightness(1.13); pointer-events: none; }
+.expense-pie:has(.pie-highlight)::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #112a20; opacity: .45; }

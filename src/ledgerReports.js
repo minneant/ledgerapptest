@@ -3,12 +3,13 @@ const amount = value => Number(value) || 0;
 export const dateOnly = value => String(value ?? "").match(/^\d{4}-\d{2}-\d{2}(?=$|T| )/)?.[0] || "";
 export const todayInKorea = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
-export function expenseReport(transactions, month) {
+export function expenseReport(transactions, startDate, endDate) {
+  if (!endDate) { endDate = startDate + "-31"; startDate += "-01"; }
   let income = 0, expense = 0, savings = 0;
   const groups = new Map();
   for (const transaction of transactions) {
     const date = dateOnly(transaction.date);
-    if (!date || date.slice(0, 7) !== month) continue;
+    if (!date || date < startDate || date > endDate) continue;
     const gross = amount(transaction.amount);
     const account = accountLabel(transaction.debitAccount);
     if (transaction.type === "수입") income += gross - amount(transaction.vatOutput);

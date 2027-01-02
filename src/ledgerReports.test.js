@@ -28,3 +28,8 @@ test("uses opening balances, inclusive date, renamed codes, and parent date for 
   expect(company.rows[0]).toMatchObject({ debit: 500, credit: 100, balance: 422327 });
   expect(balanceReport(ledger, tx, "2026-12-31", "mc").rows[0].balance).toBe(400);
 });
+test("custom ranges include both endpoints and exclude adjacent days", () => {
+  const rows = ["2026-03-31", "2026-04-01", "2026-06-30", "2026-07-01"].map(date =>
+    ({ date, type: "경비", amount: 100, debitAccount: "01.식비" }));
+  expect(expenseReport(rows, "2026-04-01", "2026-06-30").expense).toBe(200);
+});
